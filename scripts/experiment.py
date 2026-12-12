@@ -238,6 +238,9 @@ def main() -> None:
     ap.add_argument("--models", default="tfidf_lr,minilm_lr")
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--quick", action="store_true", help="4k-row pools, 2 seeds, for smoke tests")
+    ap.add_argument("--max-train-rows", type=int, default=30_000,
+                    help="cap on training rows per dataset before corruption (0 = full split); "
+                         "AG News is subsampled to fit a laptop CPU budget, Emotion is used whole")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "experiment.json")
     ap.add_argument("--jobs-dir", type=Path, default=None, help="per-job results (default results/jobs)")
     ap.add_argument("--reuse", action="store_true", help="skip jobs already saved with the same code version")
@@ -245,7 +248,7 @@ def main() -> None:
     jobs_dir = args.jobs_dir or (ROOT / "data" / "cache" / "quick_jobs" if args.quick else ROOT / "results" / "jobs")
     jobs_dir.mkdir(parents=True, exist_ok=True)
     version = code_version()
-    limit = 4000 if args.quick else None
+    limit = 4000 if args.quick else (args.max_train_rows or None)
     seeds = 2 if args.quick else args.seeds
     models = tuple(args.models.split(","))
     datasets = args.datasets.split(",")
@@ -290,6 +293,9 @@ def main() -> None:
     meta = {
         "generated": dt.datetime.now().isoformat(timespec="seconds"),
         "quick": args.quick,
+        "max_train_rows": limit,
+        "train_rows_used": {name: min(limit or 10**9, manifest_rows) for name, manifest_rows in
+                            ((n, json.loads((RAW / "manifest.json").read_text())["datasets"][n]["rows"]["train"]) for n in datasets)},
         "seeds": seeds,
         "code_version": version,
         "datasets": {k: v for k, v in manifest["datasets"].items() if k in datasets},
@@ -307,7 +313,7 @@ def main() -> None:
         "corruption_recipe": asdict(CorruptionRecipe()),
         "corruption_doc": sys.modules["datadiet.corrupt"].__doc__,
     }
-    timing = timing_run(limit)
+    timing = timing_run(4000 if args.quick else None)  # wall clock is always measured on the full split
     report = {"meta": meta, "timing": timing, **summarize(results)}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=1))
