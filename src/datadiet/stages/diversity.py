@@ -11,6 +11,7 @@ RandomSelect: uniform sampling to the budget, used for single-stage ablations.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Literal
 
@@ -89,7 +90,11 @@ class DiversitySelect:
         rng = np.random.default_rng(ctx.seed)
         labels = ds.labels[idx] if ds.labels is not None else np.zeros(len(idx), dtype=np.int64)
         quotas = class_quotas(labels, target, self.balance)
-        emb = dense_embedding(tfidf([ds.texts[i] for i in idx.tolist()]), self.svd_dims, ctx.seed)
+        key = ("lsa", self.svd_dims, ctx.seed, hashlib.blake2b(idx.tobytes(), digest_size=16).digest())
+        emb = ctx.cache.get(key)
+        if emb is None:  # same rows and seed give the same embedding, so reuse it across budgets
+            emb = dense_embedding(tfidf([ds.texts[i] for i in idx.tolist()]), self.svd_dims, ctx.seed)
+            ctx.cache[key] = emb
         chosen: list[np.ndarray] = []
         n_clusters_total = 0
         for cls, quota in quotas.items():

@@ -45,6 +45,9 @@ FILTERS = ("exact", "minhash", "quality", "labelnoise")
 ABLATION_BUDGETS = (0.1, 0.25, 0.5, 1.0)
 CURVE_BUDGETS = (0.05, 0.1, 0.25, 0.5, 0.75, 1.0)
 METHODS = ("random", "datadiet", "exact", "minhash", "quality", "labelnoise", "diversity")
+# The embedding model is run on the main comparison and the strongest single stage only,
+# to keep the benchmark inside a laptop CPU budget.
+MINILM_METHODS = ("random", "datadiet", "labelnoise")
 
 
 def load_split(name: str, split: str, limit: int | None = None) -> tuple[list[str], np.ndarray]:
@@ -144,8 +147,9 @@ def run_job(job: dict) -> dict:
     filtered = idx
 
     subsets: dict[tuple[str, float], np.ndarray] = {}
+    shared: dict = {}  # LSA embeddings reused across budgets
     for b in sorted(set(ABLATION_BUDGETS) | set(CURVE_BUDGETS)):
-        ctx = StageContext(seed=seed, target_size=max(1, round(b * n)))
+        ctx = StageContext(seed=seed, target_size=max(1, round(b * n)), cache=shared)
         methods = METHODS if b in ABLATION_BUDGETS else ("random", "datadiet")
         for m in methods:
             if m == "random":
@@ -166,6 +170,8 @@ def run_job(job: dict) -> dict:
     for (m, b), sel in subsets.items():
         key = hashlib.blake2b(sel.tobytes(), digest_size=16).digest()
         for model in models:
+            if model == "minilm_lr" and m not in MINILM_METHODS:
+                continue
             if (key, model) not in cache:
                 t0 = time.perf_counter()
                 if model == "tfidf_lr":
@@ -202,9 +208,9 @@ def timing_run(limit: int | None) -> dict:
     from datadiet.pipeline import PipelineConfig, curate
 
     texts, labels, _ = build_pool("ag_news", "corrupted", 0, limit)
-    t0 = time.perf_counter()
+    t0, c0 = time.perf_counter(), time.process_time()
     res = curate(texts, labels, PipelineConfig(budget=0.25, seed=0))
-    total = time.perf_counter() - t0
+    total, cpu = time.perf_counter() - t0, time.process_time() - c0
     per = 100_000 / len(texts)
     return {
         "dataset": "ag_news corrupted, seed 0",
@@ -212,11 +218,15 @@ def timing_run(limit: int | None) -> dict:
         "budget": 0.25,
         "seconds_total": total,
         "seconds_per_100k_rows": total * per,
+        "cpu_seconds_total": cpu,
+        "cpu_seconds_per_100k_rows": cpu * per,
+        "load_average_at_end": os.getloadavg()[0],
         "stages": [{"stage": r.name, "seconds": r.seconds, "seconds_per_100k": r.seconds * per,
                     "rows_in": r.rows_in, "rows_out": r.rows_out} for r in res.reports],
         "machine": {"platform": platform.platform(), "processor": platform.processor() or platform.machine(),
                     "cpus": os.cpu_count(), "python": platform.python_version()},
-        "note": "label-noise CV folds run sequentially (jobs=1); other pipeline jobs were not running",
+        "note": "one process, label-noise CV folds sequential (jobs=1); wall clock depends on machine load, "
+                "cpu seconds include BLAS threads (OMP_NUM_THREADS=2)",
     }
 
 
