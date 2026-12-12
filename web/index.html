@@ -51,8 +51,8 @@
           <p>
             Test accuracy on the official test split as the training budget grows. Each point is the mean of
             5 seeds; seeds change the planted noise, the CV folds and the sampling. The curated curve stops early
-            when the filters keep fewer rows than the budget. AG News uses a fixed 30,000-row sample of its training
-            split to fit a laptop CPU budget; Emotion is used whole.
+            when the filters keep fewer rows than the budget. Both datasets use their full training splits
+            (AG News 120,000 rows, Emotion 16,000).
           </p>
         </div>
         <div class="controls" role="group" aria-label="Chart options">
@@ -151,8 +151,8 @@
         </p>
         <h3>Limits</h3>
         <ul>
-          <li>AG News runs use a fixed random 30,000 of the 120,000 training rows. The speed figure is measured on the full 144,000-row noisy split.</li>
           <li>The planted noise is synthetic. Real crawls have subtler duplicates and noise that is not uniform across classes, so the detection numbers are an upper bound on what to expect.</li>
+          <li>The MiniLM model was only run for random subsets, the full pipeline and the label-noise stage, to keep the benchmark inside a laptop CPU budget.</li>
           <li>The label-noise stage and the TF-IDF evaluator share a model family. The MiniLM results are the check that the gain is not just the filter agreeing with itself.</li>
           <li>On the clean, published datasets the gains are small; read the "as published" view before assuming a speedup on data that is already curated.</li>
           <li>Emotion is small (16k rows) and imbalanced, so its intervals are wide. Confident learning over-flags its rarest classes; a per-class cap reduced the damage but the clean Emotion run still loses 0.8 points at 100%.</li>

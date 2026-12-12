@@ -11,10 +11,10 @@ Test accuracy on the official test splits, 5 seeds. "Planted noise" adds 15% nea
 <!-- results:start -->
 | Data | Model | All rows (random) | Random 25% | datadiet 25% | datadiet minus random at 25% (pts, 95% CI) | Rows datadiet needs to match all rows |
 |---|---|---|---|---|---|---|
-| AG News, planted noise | TF-IDF + LR | 89.4% | 87.2% | 88.9% | +1.78 ± 0.35 | 38% |
-| AG News, planted noise | MiniLM + LR | 88.8% | 87.1% | 88.6% | +1.51 ± 0.49 | 35% |
-| AG News, as published | TF-IDF + LR | 90.6% | 88.6% | 88.7% | +0.19 ± 0.26 | not reached |
-| AG News, as published | MiniLM + LR | 89.1% | 88.0% | 88.5% | +0.50 ± 0.30 | 50% |
+| AG News, planted noise | TF-IDF + LR | 90.7% | 89.5% | 90.9% | +1.32 ± 0.49 | 23% |
+| AG News, planted noise | MiniLM + LR | 89.3% | 88.7% | 89.4% | +0.69 ± 0.31 | 19% |
+| AG News, as published | TF-IDF + LR | 92.5% | 90.6% | 90.7% | +0.10 ± 0.24 | not reached |
+| AG News, as published | MiniLM + LR | 89.6% | 89.2% | 89.5% | +0.29 ± 0.26 | 43% |
 | Emotion, planted noise | TF-IDF + LR | 84.0% | 74.1% | 77.0% | +2.88 ± 1.33 | 66% |
 | Emotion, planted noise | MiniLM + LR | 67.9% | 63.4% | 66.2% | +2.86 ± 1.62 | 48% |
 | Emotion, as published | TF-IDF + LR | 86.3% | 75.3% | 75.9% | +0.55 ± 0.81 | not reached |
@@ -22,25 +22,25 @@ Test accuracy on the official test splits, 5 seeds. "Planted noise" adds 15% nea
 
 | Planted problem (noisy condition) | Precision | Recall |
 |---|---|---|
-| AG News: near-duplicates (dedup stages) | 72.1% | 98.3% |
-| AG News: flipped labels (label-noise stage alone) | 67.6% | 90.6% |
-| AG News: junk rows (quality filters alone) | 96.6% | 81.2% |
+| AG News: near-duplicates (dedup stages) | 53.4% | 98.3% |
+| AG News: flipped labels (label-noise stage alone) | 71.0% | 92.0% |
+| AG News: junk rows (quality filters alone) | 96.8% | 81.9% |
 | Emotion: near-duplicates (dedup stages) | 80.3% | 84.4% |
 | Emotion: flipped labels (label-noise stage alone) | 60.4% | 81.6% |
 | Emotion: junk rows (quality filters alone) | 97.3% | 81.6% |
 
-Pipeline wall clock: 74 s per 100k rows (144,000 rows in 106 s, one process, arm, 11 cores; exact_dedup 0.9 s, minhash_dedup 10.2 s, quality_filter 2.0 s, label_noise 54.2 s, diversity_select 6.3 s per 100k).
+Pipeline wall clock: 69 s per 100k rows (144,000 rows in 100 s, one process, arm, 11 cores; exact_dedup 0.9 s, minhash_dedup 10.1 s, quality_filter 2.0 s, label_noise 51.3 s, diversity_select 4.9 s per 100k).
 
 Mean over 5 seeds; ± is the 95% t-interval of the paired difference. Generated 2026-12-12.
 <!-- results:end -->
 
 What this says, plainly:
 
-- **On noisy data, curation wins clearly.** With planted noise, the curated 25% beats a random 25% by 1.8 points on AG News (TF-IDF) and 2.9 points on Emotion, with intervals that exclude zero, and it matches training on the whole noisy pool with 38% (AG News) and 66% (Emotion) of the rows. Training on everything datadiet keeps beats training on everything, period: AG News 90.0% vs 89.4%, Emotion 84.8% vs 84.0% (TF-IDF).
-- **On the clean, published datasets, it does not beat random in any way that matters.** AG News TF-IDF: +0.19 ± 0.26 points at 25%, and -0.10 at 100% (the filters remove 6% of rows and the model misses them). Emotion TF-IDF loses 0.8 points at 100%. The MiniLM model gains a little more on clean AG News (+0.3 to +1.3 points), but these datasets are already curated, so there is little to remove.
-- **Almost all of the gain comes from the label-noise stage.** Run alone, it recovers most of the full pipeline's improvement. Exact dedup, near-dup removal, quality filters and diversity selection alone are each within noise of random on accuracy; they still do their job (98% of planted near-duplicates and 81% of junk rows found) but duplicated or junk rows cost a linear model little.
-- **Detection is good but not perfect.** The label-noise stage finds 91% of flipped AG News labels at 68% precision; a share of its "false positives" are genuinely ambiguous originals (it removes about 3% of rows from the clean pools). Near-dup precision against planted copies is 72% on AG News because the public data already has many natural near-duplicates (same wire story, new headline), which the stage also removes.
-- **The pipeline runs at about 74 s per 100k rows** on one laptop process, about three quarters of it in the 5-fold cross-validation of the label-noise stage.
+- **On noisy data, curation wins clearly.** With planted noise, the curated 25% beats a random 25% by 1.3 points on AG News (TF-IDF) and 2.9 points on Emotion, with intervals that exclude zero. It matches training on the whole noisy pool with 23% (AG News) and 66% (Emotion) of the rows. Training on everything datadiet keeps beats training on everything: AG News 91.8% vs 90.7% (+1.10 ± 0.28), Emotion 84.8% vs 84.0% (TF-IDF).
+- **On the clean, published datasets, it does not beat random in any way that matters.** AG News TF-IDF: +0.10 ± 0.24 points at 25%, and -0.39 at 100%, because the filters remove 12.5% of the rows (mostly near-duplicates that are already in the public data) and the model misses them. Emotion TF-IDF loses 0.8 points at 100%. The MiniLM model gains a little on clean AG News (+0.1 to +0.7 points), but these datasets are already curated, so there is little to remove.
+- **Almost all of the gain comes from the label-noise stage.** Run alone, it recovers most of the full pipeline's improvement (AG News noisy, 25%: +1.19 alone vs +1.32 for everything). Exact dedup, near-dup removal, quality filters and diversity selection alone are each within noise of random on accuracy. They still find what they target (98% of planted near-duplicates, 82% of junk rows), but duplicated or junk rows cost a linear model little.
+- **Detection is good but not perfect.** The label-noise stage finds 92% of flipped AG News labels at 71% precision. Some of its "false positives" are genuinely ambiguous originals; it removes about 2% of the rows of the clean AG News pool. Near-dup precision against planted copies is only 53% on AG News because the 120k public training set already holds about 12,000 natural near-duplicates (same wire story, new headline), which the stage also removes; counting those and junk templates, 99.9% of its removals are real duplicates.
+- **The pipeline runs at about 69 s per 100k rows** on one laptop process, about three quarters of it in the 5-fold cross-validation of the label-noise stage.
 
 ## How it works
 
@@ -79,7 +79,7 @@ Input is JSONL or CSV with a `text` field and an optional `label` field (`--text
 git clone https://github.com/sarvanithin/datadiet && cd datadiet
 uv venv && uv pip install -e ".[experiment,dev]"
 python scripts/download_data.py              # AG News + Emotion into data/raw/
-python scripts/experiment.py                 # ~30 min on an idle laptop; writes results/experiment.json and results/jobs/
+python scripts/experiment.py --max-train-rows 0   # ~35 min on an idle 11-core laptop; writes results/experiment.json and results/jobs/
 python scripts/render_readme_tables.py --write
 python scripts/export_site_data.py           # results/site.json + demo sample for the site
 pytest -q && (cd web && npm ci && npm test && npm run build)
@@ -89,13 +89,17 @@ pytest -q && (cd web && npm ci && npm test && npm run build)
 
 ### Experiment design
 
-- **Pools**: for each dataset, the training split as published ("as published") and the same rows with planted noise ("planted noise"). Budgets are fractions of the pool. AG News is capped at a fixed random 30,000 of its 120,000 training rows so the 20 jobs (2 datasets x 2 conditions x 5 seeds, about 50 model fits each) fit a laptop CPU budget; Emotion (16,000 rows) is used whole. `--max-train-rows 0` runs the full split. The test sets are always the full official ones.
+- **Pools**: for each dataset, the training split as published ("as published") and the same rows with planted noise ("planted noise"). Budgets are fractions of the pool. Both datasets use their full training splits (AG News 120,000 rows, Emotion 16,000; run with `--max-train-rows 0`) and the full official test sets. An earlier pass capped AG News at 30,000 rows; see "Full split vs 30k sample" below.
 - **Methods** at 10, 25, 50 and 100% (plus 5 and 75% for the two main curves): random subset; datadiet (all filters, then diversity selection); each stage alone (filters followed by a random fill to the budget; diversity selection on the unfiltered pool).
 - **Models**: TF-IDF word 1-2 grams fit on the training subset only + logistic regression (C=4), and frozen `all-MiniLM-L6-v2` sentence embeddings + logistic regression (C=10). Same hyperparameters for every method and budget.
 - **Seeds**: 5. A seed changes the planted noise, CV folds, k-means and sampling. Random and curated subsets at the same seed share the pool, so differences are paired; intervals are 95% Student-t over seeds.
 - **Rows needed to match**: the smallest share of the pool at which the mean curve reaches the all-rows random score, linearly interpolated between measured budgets.
 - **Detection**: in the noisy condition we know which rows are planted copies, flipped labels and junk. Near-dup precision counts only planted copies as correct, so it is a lower bound: AG News already contains about 10% natural near-duplicates (same wire story, different headline).
 - **Test sets are never touched** by curation.
+
+### Full split vs 30k sample
+
+The first published run used a fixed 30,000-row sample of AG News to fit a CPU budget. Rerunning on all 120,000 rows with the same seeds and protocol moved the numbers in the expected direction: every model is stronger with more data, so the room for curation shrinks at a fixed share. On noisy AG News (TF-IDF) the 25% gap went from +1.78 to +1.32 points and MiniLM from +1.51 to +0.69, while the rows needed to match the full pool fell from 38% to 23% and the gain from training on everything datadiet keeps grew from +0.67 to +1.10. On clean AG News the TF-IDF loss at 100% grew from -0.10 to -0.39, because the full split has more natural near-duplicates for the filters to take. The conclusions did not change.
 
 ### Corruption recipe (exact)
 
@@ -112,7 +116,6 @@ Raw data is not committed; `scripts/download_data.py` fetches it. The site ships
 
 ## Limitations
 
-- AG News runs use a fixed random 30,000 of the 120,000 training rows (CPU budget; `--max-train-rows 0` for the full split). The wall-clock figure is measured on the full 144,000-row noisy split.
 - The planted noise is synthetic and uniform across classes. Real crawls have subtler duplicates and class-dependent noise, so the detection numbers are an optimistic reference point.
 - The label-noise stage and the TF-IDF evaluator share a model family. The MiniLM results are there to check that the gain is not the filter agreeing with itself; they show the same pattern.
 - MiniLM is only evaluated for random, datadiet and the label-noise stage to save CPU; the other single-stage ablations use TF-IDF only.
