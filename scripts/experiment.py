@@ -19,7 +19,7 @@ import os
 import platform
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict
 from pathlib import Path
 
@@ -188,6 +188,15 @@ def run_job(job: dict) -> dict:
     return out
 
 
+def code_version() -> str:
+    """Hash of the package source and this script, stored with every job result."""
+    h = hashlib.sha256()
+    files = sorted((ROOT / "src" / "datadiet").rglob("*.py")) + [Path(__file__), ROOT / "scripts" / "embed_cache.py"]
+    for f in files:
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
 def timing_run(limit: int | None) -> dict:
     """Single-process, single-thread-per-fold wall clock of the default pipeline."""
     from datadiet.pipeline import PipelineConfig, curate
@@ -220,7 +229,12 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--quick", action="store_true", help="4k-row pools, 2 seeds, for smoke tests")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "experiment.json")
+    ap.add_argument("--jobs-dir", type=Path, default=None, help="per-job results (default results/jobs)")
+    ap.add_argument("--reuse", action="store_true", help="skip jobs already saved with the same code version")
     args = ap.parse_args()
+    jobs_dir = args.jobs_dir or (ROOT / "data" / "cache" / "quick_jobs" if args.quick else ROOT / "results" / "jobs")
+    jobs_dir.mkdir(parents=True, exist_ok=True)
+    version = code_version()
     limit = 4000 if args.quick else None
     seeds = 2 if args.quick else args.seeds
     models = tuple(args.models.split(","))
@@ -242,16 +256,32 @@ def main() -> None:
                 jobs.append({"dataset": name, "condition": cond, "seed": s, "limit": limit,
                              "models": models, "roots": roots})
     jobs.sort(key=lambda j: j["dataset"] != "ag_news")  # long jobs first
+    path = lambda j: jobs_dir / f"{j['dataset']}__{j['condition']}__seed{j['seed']}.json"  # noqa: E731
+    if args.reuse:
+        jobs = [j for j in jobs if not (path(j).exists() and json.loads(path(j).read_text()).get("code_version") == version)]
+    print(f"[plan] {len(jobs)} jobs to run, code version {version}", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(run_job, jobs))
+        futures = {pool.submit(run_job, j): j for j in jobs}
+        for fut in as_completed(futures):
+            res = fut.result()
+            res["code_version"] = version
+            path(futures[fut]).write_text(json.dumps(res))
     print(f"[all jobs] {time.time() - t0:.0f}s", flush=True)
+    results = []
+    for f in sorted(jobs_dir.glob("*.json")):
+        res = json.loads(f.read_text())
+        if res["dataset"] in datasets and res["condition"] in conditions and res["seed"] < seeds:
+            if res.get("code_version") != version:
+                raise SystemExit(f"{f.name} was produced by code version {res.get('code_version')}, not {version}; rerun it")
+            results.append(res)
 
     manifest = json.loads((RAW / "manifest.json").read_text())
     meta = {
         "generated": dt.datetime.now().isoformat(timespec="seconds"),
         "quick": args.quick,
         "seeds": seeds,
+        "code_version": version,
         "datasets": {k: v for k, v in manifest["datasets"].items() if k in datasets},
         "downloaded": manifest["downloaded"],
         "models": {"tfidf_lr": "TF-IDF word 1-2 grams (fit on the training subset) + logistic regression, C=4",
