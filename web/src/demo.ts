@@ -52,12 +52,20 @@ export function mountDemo(root: HTMLElement): void {
 
   thr.addEventListener("input", () => (thrOut.value = Number(thr.value).toFixed(2)));
 
-  sampleBtn.addEventListener("click", async () => {
+  const loadSample = async () => {
     status.textContent = "Loading sample…";
     const res = await fetch("/demo_sample.jsonl");
+    if (!res.ok) {
+      status.textContent = "Could not load the sample file. Paste your own rows instead.";
+      return false;
+    }
     input.value = await res.text();
     status.textContent = "Sample loaded: 850 AG News rows plus planted near-duplicates, junk and flipped labels. Press Run curation.";
-  });
+    return true;
+  };
+  sampleBtn.addEventListener("click", () => void loadSample());
+  if (new URLSearchParams(location.search).get("demo") === "sample")
+    void loadSample().then((ok) => ok && runBtn.click());
 
   file.addEventListener("change", async () => {
     const f = file.files?.[0];
@@ -145,12 +153,13 @@ function render(out: HTMLElement, parsed: ParsedInput, texts: string[], result: 
     const key = r.stage === "quality_filter" ? `quality_filter:${r.reason}` : r.stage;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
-  const lists = [...groups.entries()]
-    .sort((a, b) => b[1].length - a[1].length)
+  const sorted = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+  const firstKey = sorted[0]?.[0];
+  const lists = sorted
     .map(([key, rows]) => {
       const [stage, rule] = key.split(":");
       const title = rule ? `${STAGE_LABEL[stage]}: ${rule.replace(/_/g, " ")}` : STAGE_LABEL[stage];
-      const details = el("details", {}, el("summary", {}, `${title} `, el("span", { class: "count" }, `${int(rows.length)} rows`)));
+      const details = el("details", key === firstKey ? { open: "" } : {}, el("summary", {}, `${title} `, el("span", { class: "count" }, `${int(rows.length)} rows`)));
       const ul = el("ul", { class: "removed" });
       for (const r of rows.slice(0, SHOW_PER_GROUP)) {
         ul.append(
