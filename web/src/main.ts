@@ -25,6 +25,11 @@ function fillHero(): void {
   set("hero-full", pct(full));
   set("hero-25", pct(p25.accuracy.mean));
   set("hero-25-delta", pts(p25.delta_accuracy_vs_random.mean));
+  set("hero-cut", pct(1 - D.removal[key].filtered_fraction.mean, 0));
+  const kept = at(dd, 1.0);
+  set("hero-kept", pct(kept.accuracy.mean));
+  set("hero-all", pct(full));
+  set("hero-kept-delta", `${pts(kept.delta_accuracy_vs_random.mean, 2)} \u00b1 ${(kept.delta_accuracy_vs_random.ci95 * 100).toFixed(2)}`);
   set("hero-flip", pct(det.composition.pool.flipped.mean, 0));
   set("hero-flip-after", pct(det.composition.filtered.flipped.mean, 1));
   const cleanDelta = at(curve("ag_news/clean", "tfidf_lr", "datadiet"), 0.25).delta_accuracy_vs_random;

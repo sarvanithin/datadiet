@@ -2,7 +2,7 @@
 
 Curate a text-classification training set down to a budget (exact dedup, MinHash near-dup removal, quality filters, confident-learning label-noise removal, diversity selection) and measure whether the model trained on less data is as good as the one trained on all of it.
 
-**Live results and browser demo: https://datadiet.vercel.app**
+**Live results and browser demo: https://datadiet-iota.vercel.app** (append `?demo=sample` to run the demo on a noisy sample straight away)
 
 ## Headline results
 

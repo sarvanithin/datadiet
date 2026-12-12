@@ -26,7 +26,7 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <h1>Most of a noisy training set is dead weight. Cut it and the model gets better.</h1>
+          <h1>Cut the worst <span id="hero-cut">30%</span> of a noisy training set and the model gets better.</h1>
           <p class="lede">
             datadiet removes duplicates, near-duplicates, junk and mislabelled rows, then picks a diverse subset to a budget.
             On AG News with planted web-style noise, a TF-IDF classifier trained on
@@ -34,6 +34,7 @@
             and at 25% it scores <span id="hero-25">-</span>, <span id="hero-25-delta">-</span> points over a random 25%.
           </p>
           <ul class="facts">
+            <li>Training on everything the filters keep scores <span id="hero-kept">-</span>, against <span id="hero-all">-</span> for all rows (<span id="hero-kept-delta">-</span> points, paired 95% CI).</li>
             <li>Flipped labels in the pool: <span id="hero-flip">-</span>. After filtering: <span id="hero-flip-after">-</span>.</li>
             <li>On the clean, published AG News the same pipeline moves accuracy at 25% by <span id="hero-clean">-</span> points. Curation earns its keep on dirty data, and the page shows both.</li>
           </ul>
