@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>datadiet: train on less data, measured honestly</title>
+    <meta name="description" content="A training-data curation pipeline (dedup, near-dup, quality, label noise, diversity selection) benchmarked on AG News and Emotion with 5 seeds and 95% confidence intervals." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2314202e'/><path d='M3 8h10' stroke='%23e9edf2' stroke-width='2'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <a class="skip" href="#results">Skip to results</a>
+    <header class="top">
+      <span class="wordmark">datadiet</span>
+      <nav>
+        <a href="#results">Results</a>
+        <a href="#stages">Ablation</a>
+        <a href="#demo">Try it</a>
+        <a href="#method">Method and limits</a>
+        <a href="https://github.com/sarvanithin/datadiet">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <h1>Most of a noisy training set is dead weight. Cut it and the model gets better.</h1>
+          <p class="lede">
+            datadiet removes duplicates, near-duplicates, junk and mislabelled rows, then picks a diverse subset to a budget.
+            On AG News with planted web-style noise, a TF-IDF classifier trained on
+            <strong id="hero-need">-</strong> of the rows matches training on all of them (<span id="hero-full">-</span>),
+            and at 25% it scores <span id="hero-25">-</span>, <span id="hero-25-delta">-</span> points over a random 25%.
+          </p>
+          <ul class="facts">
+            <li>Flipped labels in the pool: <span id="hero-flip">-</span>. After filtering: <span id="hero-flip-after">-</span>.</li>
+            <li>On the clean, published AG News the same pipeline moves accuracy at 25% by <span id="hero-clean">-</span> points. Curation earns its keep on dirty data, and the page shows both.</li>
+          </ul>
+        </div>
+        <figure class="cut">
+          <figcaption>Rows the pipeline removed from the noisy AG News pool, with the reason it gives.</figcaption>
+          <ol id="cut-list"></ol>
+        </figure>
+      </section>
+
+      <section id="results" class="band">
+        <div class="section-head">
+          <h2>Accuracy against data used</h2>
+          <p>
+            Test accuracy on the official test split as the training budget grows. Each point is the mean of
+            5 seeds; seeds change the planted noise, the CV folds and the sampling. The curated curve stops early
+            when the filters keep fewer rows than the budget.
+          </p>
+        </div>
+        <div class="controls" role="group" aria-label="Chart options">
+          <div class="seg" id="ctl-dataset" aria-label="Dataset"></div>
+          <div class="seg" id="ctl-condition" aria-label="Data condition"></div>
+          <div class="seg" id="ctl-model" aria-label="Model"></div>
+        </div>
+        <div id="chart"></div>
+        <p id="chart-read" class="read"></p>
+
+        <h3 class="table-title">Rows needed to match training on the whole pool</h3>
+        <div class="table-scroll">
+          <table id="match">
+            <thead>
+              <tr><th scope="col">Data</th><th scope="col">Model</th><th scope="col">All rows, random</th><th scope="col">datadiet needs</th><th scope="col">datadiet best</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption">"Needs" is the smallest share of the pool where the mean curve reaches the all-rows score, interpolated between measured budgets.</p>
+      </section>
+
+      <section id="stages">
+        <div class="section-head">
+          <h2>Which stage does the work</h2>
+          <p>Every stage run alone, against a random subset of the same size. The chart controls above also drive this table.</p>
+        </div>
+        <div class="table-scroll">
+          <table id="ablation">
+            <thead>
+              <tr><th scope="col">Method</th><th scope="col">10%</th><th scope="col">25%</th><th scope="col">50%</th><th scope="col">100%</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption" id="ablation-caption"></p>
+
+        <h3 class="table-title">Did it find what we planted?</h3>
+        <div class="table-scroll">
+          <table id="detection">
+            <thead>
+              <tr><th scope="col">Planted problem</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Notes</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption" id="timing"></p>
+      </section>
+
+      <section id="demo" class="band">
+        <div class="section-head">
+          <h2>Run the first three stages on your own rows</h2>
+          <p>
+            Exact dedup, MinHash near-dup removal and the quality filters, ported to TypeScript and run in a web worker.
+            Up to 5,000 rows of JSONL, CSV with a header, or one text per line. Nothing is uploaded.
+          </p>
+        </div>
+        <div class="demo-grid">
+          <div class="demo-input">
+            <label for="demo-input">Rows</label>
+            <textarea id="demo-input" spellcheck="false" placeholder='{"text": "Oil prices hit a record on Thursday", "label": "Business"}'></textarea>
+            <div class="demo-actions">
+              <button type="button" id="demo-run" class="primary">Run curation</button>
+              <button type="button" id="demo-sample" class="ghost">Load a noisy sample</button>
+              <label class="file ghost">Choose file<input type="file" id="demo-file" accept=".jsonl,.json,.csv,.txt" /></label>
+            </div>
+            <label class="slider" for="demo-threshold">
+              Near-duplicate threshold (estimated Jaccard)
+              <span><input type="range" id="demo-threshold" min="0.4" max="0.95" step="0.05" value="0.6" /> <output id="demo-threshold-out">0.60</output></span>
+            </label>
+            <p id="demo-status" class="status" role="status" aria-live="polite">Paste rows, choose a file, or load the sample.</p>
+          </div>
+          <div id="demo-output" class="demo-output"></div>
+        </div>
+      </section>
+
+      <section id="method" class="prose">
+        <h2>Method and limits</h2>
+        <h3>Pipeline</h3>
+        <p>
+          Stages run in order and each one only sees what the previous one kept. Exact dedup hashes text after NFKC,
+          lowercasing and stripping punctuation. Near-dup removal uses 128 MinHash permutations over character 5-grams,
+          32 LSH bands of 4 rows, and keeps a candidate pair only when the estimated Jaccard is at least 0.6; clusters keep
+          their earliest row. Quality filters are seven generic rules (length, symbol ratio, letter ratio, token length,
+          repetition, function-word ratio), none tuned to these datasets. The label-noise stage is confident learning
+          written from scratch: 5-fold out-of-fold probabilities from TF-IDF and logistic regression, per-class thresholds,
+          a calibrated confident joint, and pruning by estimated noise rate. Selection sets class quotas, clusters each
+          class with k-means on a 64-dimension LSA embedding, and samples clusters in proportion to the square root of
+          their size so rare kinds of example are not crowded out.
+        </p>
+        <h3>Planted noise</h3>
+        <p>
+          The noisy condition adds 15% near-duplicates (case change, punctuation edits, dropped and swapped tokens), 5% junk
+          rows (markup, keyword spam, boilerplate templates, gibberish, fragments, URL lists) and then flips 10% of labels
+          to a different class, all from a fixed seed. The exact recipe is in <code>src/datadiet/corrupt.py</code>.
+        </p>
+        <h3>Limits</h3>
+        <ul>
+          <li>The planted noise is synthetic. Real crawls have subtler duplicates and noise that is not uniform across classes, so the detection numbers are an upper bound on what to expect.</li>
+          <li>The label-noise stage and the TF-IDF evaluator share a model family. The MiniLM results are the check that the gain is not just the filter agreeing with itself.</li>
+          <li>On the clean, published datasets the gains are small; read the "as published" view before assuming a speedup on data that is already curated.</li>
+          <li>Emotion is small (16k rows) and imbalanced, so its intervals are wide, and macro-F1 can move differently from accuracy.</li>
+          <li>The browser demo runs the first three stages only. Label-noise detection and diversity selection need model training and run in the Python CLI.</li>
+          <li>Models are linear on fixed features. Fine-tuned transformers may react differently to curation.</li>
+        </ul>
+        <h3>Reproduce</h3>
+        <pre><code>git clone https://github.com/sarvanithin/datadiet && cd datadiet
+uv venv && uv pip install -e ".[experiment,dev]"
+python scripts/download_data.py
+python scripts/experiment.py        # writes results/experiment.json</code></pre>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        <a href="https://github.com/sarvanithin/datadiet">Source on GitHub</a>. Data:
+        <a href="https://huggingface.co/datasets/fancyzhx/ag_news">AG News</a> and
+        <a href="https://huggingface.co/datasets/SetFit/emotion">Emotion</a>, research use. <span id="generated"></span>
+      </p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
