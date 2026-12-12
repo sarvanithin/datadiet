@@ -173,6 +173,13 @@ segmented(document.getElementById("ctl-dataset")!, "dataset", { ag_news: "AG New
 segmented(document.getElementById("ctl-condition")!, "condition", { corrupted: "With web-style noise", clean: "As published" }, rerender);
 segmented(document.getElementById("ctl-model")!, "model", { tfidf_lr: "TF-IDF + LR", minilm_lr: "MiniLM + LR" }, rerender);
 renderResults();
+let lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (Math.abs(window.innerWidth - lastWidth) > 40) {
+    lastWidth = window.innerWidth;
+    renderResults();
+  }
+});
 renderMatch();
 renderDetection();
 mountDemo(document.getElementById("demo")!);

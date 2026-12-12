@@ -20,9 +20,10 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 
 export function learningCurve(host: HTMLElement, series: Series[], fullData: number, caption: string): void {
   host.replaceChildren();
-  const W = 720;
-  const H = 380;
-  const m = { top: 20, right: 104, bottom: 48, left: 56 };
+  const narrow = host.clientWidth > 0 && host.clientWidth < 600;
+  const W = narrow ? Math.max(320, host.clientWidth) : 720;
+  const H = narrow ? 300 : 380;
+  const m = { top: 20, right: narrow ? 74 : 104, bottom: 48, left: narrow ? 44 : 56 };
   const iw = W - m.left - m.right;
   const ih = H - m.top - m.bottom;
   const all = series.flatMap((s) => s.points);
@@ -59,9 +60,6 @@ export function learningCurve(host: HTMLElement, series: Series[], fullData: num
 
   // full-data reference
   root.append(svg("line", { x1: m.left, x2: m.left + iw, y1: y(fullData), y2: y(fullData), class: "ref" }));
-  const refl = svg("text", { x: m.left + 6, y: y(fullData) - 6, class: "ref-label" });
-  refl.textContent = `100% of the pool, random order: ${pct(fullData)}`;
-  root.append(refl);
 
   const labelYs: number[] = [];
   for (const s of series) {
@@ -146,6 +144,7 @@ export function learningCurve(host: HTMLElement, series: Series[], fullData: num
     { class: "legend" },
     ...series.map((s) => el("span", {}, el("span", { class: "swatch", style: `background: var(${s.cssVar})` }), s.label)),
     el("span", {}, el("span", { class: "swatch band-swatch" }), "shaded: 95% CI over seeds"),
+    el("span", {}, el("span", { class: "ref-swatch" }), `dashed: all rows, ${pct(fullData)}`),
   );
   host.append(legend, el("div", { class: "chart-wrap" }, root, tip));
 }
