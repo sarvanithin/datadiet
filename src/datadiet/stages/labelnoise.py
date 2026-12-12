@@ -41,6 +41,10 @@ class LabelNoiseFilter:
     folds: int = 5
     c: float = 4.0
     max_fraction: float = 0.3
+    max_class_fraction: float | None = None
+    # no class may lose more than 1.5x the overall flagged share; protects minority
+    # classes whose probabilities are poorly calibrated (see README, improvement pass 1)
+    class_cap_ratio: float | None = 1.5
     min_rows: int = 50
     n_jobs: int = 1
     name: str = "label_noise"
@@ -54,7 +58,7 @@ class LabelNoiseFilter:
             return StageOutcome(idx, {}, {"skipped": "too few rows or classes"})
         x = tfidf([ds.texts[i] for i in idx.tolist()])
         probs = out_of_fold_probs(x, labels, self.folds, ctx.seed, self.c, self.n_jobs)
-        issues = find_label_issues(labels, probs, self.max_fraction)
+        issues = find_label_issues(labels, probs, self.max_fraction, self.max_class_fraction, self.class_cap_ratio)
         removed = {
             int(idx[p]): f"label_issue:given={classes[labels[p]]},suggested={classes[issues.suggested[p]]}"
             for p in np.nonzero(issues.mask)[0].tolist()
@@ -65,5 +69,6 @@ class LabelNoiseFilter:
             "flagged": int(issues.mask.sum()),
             "estimated_noise_rate": round(issues.estimated_noise_rate, 4),
             "oof_accuracy": round(float((probs.argmax(1) == labels).mean()), 4),
+            "flagged_by_class": {str(classes[c]): int((issues.mask & (labels == c)).sum()) for c in range(len(classes))},
         }
         return StageOutcome(kept, removed, stats)

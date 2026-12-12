@@ -6,7 +6,9 @@ Inputs are noisy labels and out-of-fold predicted probabilities. Steps:
    clearing their threshold is j;
 3. calibrate C so row sums match the observed label counts, normalise to Q;
 4. prune by noise rate: for each off-diagonal (i, j), flag the round(n * Q[i, j])
-   rows labelled i with the largest margin p(j|x) - p(i|x).
+   rows labelled i with the largest margin p(j|x) - p(i|x);
+5. optionally cap the flagged share of any one class, either absolutely or at
+   `class_cap_ratio` times the overall flagged share (least self-confident kept).
 """
 
 from __future__ import annotations
@@ -40,7 +42,13 @@ def confident_joint(labels: np.ndarray, probs: np.ndarray) -> tuple[np.ndarray, 
     return cj, thresholds
 
 
-def find_label_issues(labels: np.ndarray, probs: np.ndarray, max_fraction: float = 0.5) -> LabelIssues:
+def find_label_issues(
+    labels: np.ndarray,
+    probs: np.ndarray,
+    max_fraction: float = 0.5,
+    max_class_fraction: float | None = None,
+    class_cap_ratio: float | None = None,
+) -> LabelIssues:
     labels = np.asarray(labels, dtype=np.int64)
     probs = np.asarray(probs, dtype=np.float64)
     if probs.ndim != 2 or probs.shape[0] != labels.shape[0]:
@@ -69,6 +77,20 @@ def find_label_issues(labels: np.ndarray, probs: np.ndarray, max_fraction: float
             order = np.argsort(-margin, kind="stable")[:num]
             chosen = rows[order]
             mask[chosen[margin[order] > 0]] = True  # never flag a row the model agrees with
+
+    caps = []
+    if max_class_fraction is not None:
+        caps.append(max_class_fraction)
+    if class_cap_ratio is not None and mask.any():
+        caps.append(class_cap_ratio * float(mask.mean()))
+    if caps:  # keep poorly calibrated minority classes from being gutted
+        cap_frac = min(caps)
+        for i in range(k):
+            flagged = np.nonzero(mask & (labels == i))[0]
+            limit = int(cap_frac * (labels == i).sum())
+            if flagged.size > limit:
+                drop = flagged[np.argsort(self_conf[flagged], kind="stable")[limit:]]
+                mask[drop] = False
 
     cap = int(max_fraction * n)
     if mask.sum() > cap:  # safety valve: keep only the least self-confident rows
