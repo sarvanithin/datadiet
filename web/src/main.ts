@@ -101,7 +101,7 @@ function renderResults(): void {
       : `datadiet never quite reaches the full-data score; its best is ${pct(m.best_accuracy, 2)}.`) +
     (mr.fraction_needed !== null && mr.fraction_needed < 1 ? ` A random subset gets there with ${pct(mr.fraction_needed, 0)}.` : "");
 
-  const methods = ["datadiet", "exact", "minhash", "quality", "labelnoise", "diversity"];
+  const methods = ["datadiet", "exact", "minhash", "quality", "labelnoise", "diversity"].filter((mm) => D.summary[key][state.model][mm]);
   const budgets = [0.1, 0.25, 0.5, 1.0];
   const tbody = document.querySelector("#ablation tbody")!;
   tbody.replaceChildren(
@@ -113,7 +113,8 @@ function renderResults(): void {
   document.getElementById("ablation-caption")!.textContent =
     `${DATASET_NAMES[state.dataset]} ${CONDITION_NAMES[state.condition]}, ${MODEL_NAMES[state.model]}. ` +
     "Cells are accuracy minus the random subset at the same budget, in points, with the 95% CI of the paired difference. " +
-    "Single-stage rows apply that stage, then fill the budget at random. At 100%, filter rows use everything the filter kept.";
+    "Single-stage rows apply that stage, then fill the budget at random. At 100%, filter rows use everything the filter kept." +
+    (state.model === "minilm_lr" ? " The MiniLM model was only run for the full pipeline and the label-noise stage, to save CPU." : "");
 }
 
 function renderMatch(): void {
